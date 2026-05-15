@@ -1,0 +1,70 @@
+BCD7 
+
+-- Entidade
+entity BCD7 is 
+
+    port(
+
+        A : in bit_vector(3 downto 0); -- Definimos um vetor de entrada com largura de 4 bits
+        S : out bit_vector(6 downto 0) -- Definimos um vetor de saída com largura de 6 bits
+    );
+
+end BCD7;
+
+-- Arquitetura
+architecture Display7 of BCD7 is
+
+begin 
+
+    with A select
+        S <= "1000000" when "0000", -- 0
+             "1111001" when "0001", -- 1
+             "0100100" when "0010", -- 2
+             "0110000" when "0011", -- 3
+             "0011001" when "0100", -- 4
+             "0010010" when "0101", -- 5
+             "0000010" when "0110", -- 6
+             "1111000" when "0111", -- 7
+             "0000000" when "1000", -- 8
+             "0010000" when "1001", -- 9
+             "1111111" when others;
+
+end architecture;
+
+--------------------------------------------------------------------------------------------------------
+
+BCD7
+
+-- Entidade
+entity BCD7PL is
+
+    port(
+
+        A : in bit_vector(3 downto 0); -- Definimos um vetor de entrada com largura de 4 bits
+        S : out bit_vector(6 downto 0) -- Definimos um vetor de saÃƒÆ’Ã‚Â­da com largura de 6 bits
+    
+    );
+
+end BCD7PL;
+
+-- Arquitetura
+architecture DisplayPL of BCD7PL is
+
+    signal in_aux : bit_vector(6 downto 0);
+
+begin 
+
+    in_aux(6) <= (not(A(3)) and not(A(2)) and not(A(1))) or (not(A(3)) and A(2) and A(1) and A(0));
+    in_aux(5) <= (not(A(3)) and not(A(2)) and A(0)) or (not(A(3)) and not(A(2)) and A(1)) or (not(A(3)) and A(1) and A(0));
+    in_aux(4) <= (not(A(3)) and A(0)) or (not(A(3)) and A(2) and not(A(1))) or (not(A(2)) and not(A(1)) and A(0));
+    in_aux(3) <= (not(A(3)) and not(A(2)) and not(A(1)) and A(0)) or (not(A(3)) and A(2) and not(A(1)) and not(A(0))) or (not(A(3)) and A(2) and A(1) and A(0));
+    in_aux(2) <= not(A(3)) and not(A(2)) and A(1) and not(A(0));
+    in_aux(1) <= (not(A(3)) and A(2) and not(A(1)) and A(0)) or (not(A(3)) and A(2) and A(1) and not(A(0)));
+    in_aux(0) <= (not(A(3)) and not(A(2)) and not(A(1)) and A(0)) or (not(A(3)) and A(2) and not(A(1)) and not(A(0)));
+	 
+	  S <= (others => '0') when A = "1000" else
+		    (others => '1') when in_aux = "0000000" else in_aux;		  
+	  
+end architecture;
+
+

@@ -1,0 +1,345 @@
+Decodificador 2x4
+
+-- Entidade
+entity Decode2x4BD is 
+    
+    port(
+        a : in bit_vector(1 downto 0); -- Endereço do registrador
+        e : in bit; -- Enable 
+        d : out bit_vector(3 downto 0) -- Saída do decodificador que habilita o registrador
+    );
+
+end Decode2x4BD;
+
+-- Arquitetura
+architecture behavioral of Decode2x4BD is
+    
+    begin
+        
+        process(e)
+
+            begin
+
+                if(e = '1') then
+
+                    d(0) <= not(a(1)) and not(a(0)); -- Saídas que habilitam a escrita no registrador por portas lógicas
+                    d(1) <= not(a(1)) and a(0);
+                    d(2) <= a(1) and not(a(0));
+                    d(3) <= a(1) and a(0);
+                    
+                end if;
+
+            end process;
+
+end architecture;
+
+---------------------------------------------------------------------------------------------------
+
+Flip-flop com Loading
+
+-- Entidade
+entity FlipFlop_D_ld is 
+
+    port(
+        D, clk, ld, Wr_en : in bit; -- Entradas do flip-flop D e seu clok
+        Q : out bit -- Saída
+    );
+
+end FlipFlop_D_ld;
+
+-- Arquitetura
+architecture main of FlipFlop_D_ld is
+
+begin
+
+    process(clk, ld) -- Definimos que um processo, ou seja, qualquer mudança nas entradas ld e clk o if vai ser ativado
+
+    begin 
+        if(clk'event and clk = '1') and (ld = '1') and (Wr_en = '1') then -- Quando houver uma borda de subida Q vai receber D, quando o ld tiver ativado
+            Q <= D;
+        end if;
+    end process;
+
+end architecture;
+
+---------------------------------------------------------------------------------------------------
+
+Mux 4x1
+
+-- Entidade
+entity Mux4x1_8bits is
+
+    port(
+        i0, i1, i2, i3 : in bit_vector(7 downto 0); -- Entradas do Mux 2x1 vindo dos 4 registradores
+        s : in bit_vector(1 downto 0); -- Indica qual deles vai para saída
+        D : out bit_vector(7 downto 0) -- Saída
+    );
+
+end Mux4x1_8bits;
+
+-- Arquitetura
+architecture behavioral of Mux4x1_8Bits is 
+
+begin 
+
+    with s select -- Saídas de acordo o s de seleção do Mux
+        D <= i0 when "00",  
+             i1 when "01",
+             i2 when "10",
+             i3 when "11";
+
+end architecture;
+
+---------------------------------------------------------------------------------------------------
+
+Registrador de 8 bits
+
+-- Entidade 
+entity Register_8Bits is
+
+    port(
+        R : in bit_vector(7 downto 0); -- Entrada de 8 Bits do registrador
+        Load, c, e : in bit; -- Habalita a escrita
+        I : out bit_vector(7 downto 0) -- Saída do registrador
+    );
+
+end Register_8Bits; 
+
+-- Arquitetura
+architecture behavioral of Register_8Bits is 
+
+    component FlipFlop_D_ld is 
+
+        port(
+            D, clk, ld, Wr_en : in bit; -- Entradas do flip-flop D e seu clok
+            Q : out bit -- Saída
+        );
+    
+    end component FlipFlop_D_ld;
+
+begin 
+
+        FF0 : FlipFlop_D_ld port map(R(0), c, Load, e, I(0));
+        FF1 : FlipFlop_D_ld port map(R(1), c, Load, e, I(1));
+        FF2 : FlipFlop_D_ld port map(R(2), c, Load, e, I(2));
+        FF3 : FlipFlop_D_ld port map(R(3), c, Load, e, I(3));
+        FF4 : FlipFlop_D_ld port map(R(4), c, Load, e, I(4));
+        FF5 : FlipFlop_D_ld port map(R(5), c, Load, e, I(5));
+        FF6 : FlipFlop_D_ld port map(R(6), c, Load, e, I(6));
+        FF7 : FlipFlop_D_ld port map(R(7), c, Load, e, I(7));
+
+end architecture;
+---------------------------------------------------------------------------------------------------
+
+Banco Registrador 4x8 
+
+-- Entidade
+entity BR_4x8 is
+
+    port(
+        W_data : in bit_vector(7 downto 0); -- Entrada de dados de 8 bits
+        W_addr, R_addr : in bit_vector(1 downto 0); -- Endereço de leitura e escrita
+        W_en, Clock : in bit; -- Enable do decodificador
+        R_data : out bit_vector(7 downto 0) -- Saída de dados
+    );
+
+end BR_4x8;
+
+-- Arquitetura
+architecture behavioral of BR_4x8 is
+
+    signal aux_addr : bit_vector(3 downto 0);
+    signal ext0, ext1, ext2, ext3 : bit_vector(7 downto 0);
+
+    component Decode2x4BD is 
+    
+        port(
+            a : in bit_vector(1 downto 0); -- Endereço do registrador
+            e : in bit; -- Enable 
+            d : out bit_vector(3 downto 0) -- Saída do decodificador que habilita o registrador
+        );
+    
+    end component Decode2x4BD;
+
+    component Register_8Bits is
+
+        port(
+            R : in bit_vector(7 downto 0); -- Entrada de 8 Bits do registrador
+            Load, c : in bit; -- Habalita a escrita
+            I : out bit_vector(7 downto 0) -- Saída do registrador
+        );
+    
+    end component Register_8Bits;
+
+    component Mux4x1_8bits is
+
+        port(
+            i0, i1, i2, i3 : in bit_vector(7 downto 0); -- Entradas do Mux 2x1 vindo dos 4 registradores
+            s : in bit_vector(1 downto 0); -- Indica qual deles vai para saída
+            D : out bit_vector(7 downto 0) -- Saída
+        );
+    
+    end component Mux4x1_8bits;
+	 
+	 begin
+
+    DC : Decode2x4BD port map(W_addr, W_en, aux_addr);
+    R0 : Register_8Bits port map(W_data, aux_addr(0), Clock, ext0);
+    R1 : Register_8Bits port map(W_data, aux_addr(1), Clock, ext1);
+    R2 : Register_8Bits port map(W_data, aux_addr(2), Clock, ext2);
+    R3 : Register_8Bits port map(W_data, aux_addr(3), Clock, ext3);
+    MUX :  Mux4x1_8bits port map(ext0, ext1, ext2, ext3, R_addr, R_data);
+    
+end architecture;
+
+---------------------------------------------------------------------------------------------------
+
+RAM 16x4
+
+LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+USE ieee.std_logic_arith.all;
+
+-- Entidade
+entity RAM_16x4 is 
+
+    port(
+        Cllock, rw_enable, ram_enable : in std_logic; -- Clock, Leitura e Escrita; Enable
+        ram_addr, ram_input : in std_logic_vector(3 downto 0); -- EndereÃ§o e entrada de dados
+        ram_out : out std_logic_vector(3 downto 0) -- SaÃ­da de dados
+    );
+
+end RAM_16x4;
+
+architecture behavioral of RAM_16x4 is
+
+    type ram_type is array(0 to 15) of std_logic_vector(3 downto 0);
+
+    signal ram : ram_type;
+
+    begin
+
+        process(Cllock) is
+
+            begin
+
+                if(rising_edge(Cllock)) and (ram_enable = '1') then -- Se a leitura tiver desabilitada 
+                    if(rw_enable = '0') then
+                        ram_out <= ram(conv_integer(unsigned(ram_addr))); 
+                    elsif(rw_enable = '1') then
+                        ram(conv_integer(unsigned(ram_addr))) <= ram_input;
+                    end if;
+                    
+                end if;
+            end process;
+
+        end architecture;
+
+---------------------------------------------------------------------------------------------------
+
+ROM 16x4
+
+LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+USE ieee.std_logic_arith.all;
+
+-- Entidade
+entity ROM_16x4 is
+
+    port(
+        Clock, rom_enable : in std_logic; -- Clock e enable da ROM
+        rom_addr : in std_logic_vector(3 downto 0); -- Endereços da ROM de 4 bits
+        rom_data_out : out std_logic_vector(3 downto 0) -- Saída de dados de 4 bits
+    );
+
+end ROM_16x4;
+
+-- Arquitetura
+architecture behavioral of ROM_16X4 is
+
+    type rom_type is array(0 to 15) of std_logic_vector(3 downto 0);
+
+    constant mem : rom_type :=
+    (
+        0 => "0000", -- Aloca 0 no endereço 0
+        1 => "0001", -- Aloca 1 no endereço 1
+        2 => "0010", -- Aloca 2 no endereço 2
+        3 => "0011", -- Aloca 3 no endereço 3
+        4 => "0100", -- Aloca 4 no endereço 4
+        5 => "0101", -- Aloca 5 no endereço 5
+        6 => "0110", -- Aloca 6 no endereço 6
+        7 => "0111", -- Aloca 7 no endereço 7
+        8 => "1000", -- Aloca 8 no endereço 8
+        9 => "1001", -- Aloca 9 no endereço 9
+        10 => "1010", -- Aloca 10 no endereço 10
+        11 => "1011", -- Aloca 11 no endereço 11
+        12 => "1100", -- Aloca 12 no endereço 12
+        13 => "1101", -- Aloca 13 no endereço 13
+        14 => "1110", -- Aloca 14 no endereço 14
+        15 => "1111" -- Aloca 15 no endereço 15          
+    );
+
+begin
+
+    process(Clock) is
+
+        begin
+
+            if(rising_edge(Clock)) and (rom_enable = '1') then
+                rom_data_out <=  mem(conv_integer(unsigned(rom_addr)));
+            end if;
+
+    end process;
+
+end architecture;
+
+---------------------------------------------------------------------------------------------------
+
+Parte 2 do Lab8
+
+LIBRARY ieee;
+USE ieee.std_logic_1164.all;
+USE ieee.std_logic_arith.all;
+
+-- Entidade 
+entity Final_8 is 
+
+    port(
+        Clk, en, Wr : in std_logic; -- Clock, enable e escrita/leitura
+        addr : in std_logic_vector(3 downto 0); -- Endereço de escrita/leitura
+        data_out : out std_logic_vector(3 downto 0) -- Saída de dados
+    );
+
+end Final_8;
+
+-- Arquitetura
+architecture behavioral of Final_8 is
+
+    signal aux : std_logic_vector(3 downto 0);
+    
+    component ROM_16x4 is
+
+        port(
+            Clock, rom_enable : in std_logic; -- Clock e enable da ROM
+            rom_addr : in std_logic_vector(3 downto 0); -- Endereços da ROM de 4 bits
+            rom_data_out : out std_logic_vector(3 downto 0) -- Saída de dados de 4 bits
+        );
+    
+    end component ROM_16x4;
+
+    component RAM_16x4 is 
+
+        port(
+            Cllock, rw_enable, ram_enable : in std_logic; -- Clock, Leitura e Escrita; Enable
+            ram_addr, ram_input : in std_logic_vector(3 downto 0); -- EndereÃ§o e entrada de dados
+            ram_out : out std_logic_vector(3 downto 0) -- SaÃ­da de dados
+        );
+    
+    end component RAM_16x4;
+
+    begin
+
+        ROM : ROM_16x4 port map(Clk, en, not(addr, aux);
+        RAM : RAM_16x4 port map(Clk, Wr, en, addr, aux, data_out);
+        
+end architecture;

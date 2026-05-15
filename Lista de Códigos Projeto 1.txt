@@ -1,0 +1,81 @@
+PORTA AND:
+
+-- Entidade
+entity AndGate is
+
+    port(
+        a, b : in bit; -- Entradas
+        c : out bit -- Saídas
+    );
+
+end AndGate;
+
+-- Arquitetura
+architecture e of AndGate is
+    
+begin
+
+    c <= a and b;
+
+end architecture;
+
+-------------------------------------------
+
+PORTA OR:
+
+-- Entidade 
+entity OrGate is
+
+    port(
+        a, b : in bit; --Entradas 
+        c : out bit -- Saída
+    );
+
+end OrGate;
+
+--Arquitetura
+architecture ou of OrGate is
+
+begin
+
+    c <= a or b;
+
+end architecture;
+
+--------------------------------------------
+
+PROPRIEDADES BOOLEANAS:
+
+-- Entidade
+entity Boole is 
+
+    port(
+        a, b, c : in bit; -- Entradas
+        I1, I2, I3 : out bit; -- Saídas Identidade 
+        C1, C2 : out bit; -- Saídas Comutativa
+        A3, A4 : out bit; -- Saídas Associativa
+        D5, D6 : out bit; -- Saída Distributiva
+        TM1, TM2 : out bit -- Saída Morgan
+
+    );
+
+end Boole;
+
+-- Arquitetura
+architecture Axiomas of Boole is 
+
+begin
+
+    I1 <= a or '0'; -- A + 0 = A 
+    I2 <= a and '1'; -- A.1 = A
+    I3 <= not(not(a)); -- (A')' = A
+    C1 <= (a or b) and (b or a); -- A + B = B + A 
+    C2 <= (a and b) and (b and a); -- A.B = B.A
+    A3 <= ( a or (b or c)) and ((a or b) or c); -- A + (B+C) = (A+B) + C
+    A4 <= (a and (b and c)) and ((a and b) and c); -- A.(B.C) = (A.B).C
+    D5 <= (a and (b or c)) and ((a and b) or (a and c)); -- A.(B+C) = A.B + A.C
+    D6 <= (a or (b and c)) and ((a or b) and (a or c)); -- A + (B.C) = (A + B).(A +C)
+    TM1 <= (not(a and b)) and (not(a) or not(b)); -- (A.B)' = A' + B'
+    TM2 <= (not(a or b)) and (not(a) and not(b)); -- (A+B)' = A'.B'
+
+end architecture;

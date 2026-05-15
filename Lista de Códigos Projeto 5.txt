@@ -1,0 +1,276 @@
+Registrador de estado de 2 Bits 
+
+-- Entidade 
+entity Register_2Bit is
+
+    port(
+        i0,i1, Clock : in bit; -- Declaramos 2 bits de entrada e o clock
+        q0, q1 : out bit -- Declaramos os 2 bits de saída
+    );
+
+end Register_2Bit;
+
+-- Arquitetura
+architecture Behavioral of Register_2Bit is 
+
+    component FlipFlop_D is -- Componente do Flip-Flop
+
+        port(
+            D, clk : in bit; -- Entradas do flip-flop D e seu clok
+            Q : out bit -- Saída
+        );
+    
+    end component FlipFlop_D;
+
+begin
+
+    R0 : FlipFlop_D port map(i0, Clock, q0);
+    R1 : FlipFlop_D port map(i1, Clock, q1);
+
+end architecture;
+
+----------------------------------------------------------------------------------------------------------------------------
+
+Temporizador de 0,8s
+
+-- Entidade 
+entity ContadorMC is
+
+    port(
+        clk, reset : in bit; -- Definimos o clk e o reset do temporizador
+        tc : out bit -- Indicação que a contagem chegou ao fim
+    );
+
+end ContadorMC;
+
+-- Arquitetura
+architecture behavioral of ContadorMC is
+
+    signal aux : integer range 799 downto 0;
+    signal C : integer range 799 downto 0; 
+
+    begin process(clk, reset)
+
+    begin 
+        
+        if(reset = '1') then -- Se reset for 1 então a saída irá ser zerada
+            aux <= 799;
+            tc <= '0';
+        
+        elsif(clk'event and clk = '1') then 
+            if(aux = 0) then -- Caso a contagem chegue no final então ele irá zerar tc e colocar a saída no maior valor (1111)
+                aux <= 799;
+                tc <= '0';
+        elsif(aux = 1)then -- Se chegar no penúltimo número então tc irá para 1
+				aux <= aux - 1;
+				tc <= '1';
+		  else 
+            aux <= aux - 1;
+            tc <= '0';
+        
+        end if;
+		  end if;
+
+
+        C <= aux;
+
+    end process; 
+
+end architecture;
+
+----------------------------------------------------------------------------------------------------------------------------
+
+Bloco de Controle portas lógicas
+
+-- Entidade
+entity BlockControlMC_PL is
+
+    port(
+        s, z, CLK : in bit; -- Entradas e o Clok
+        t, p : out bit -- Saídas 
+    );
+
+end BlockControlMC_PL; 
+
+-- Arquitetura
+architecture Behavioral of BlockControlMC_PL is
+
+    signal n1, n0, e1, e0 : bit;
+
+    component Register_2Bit is
+
+        port(
+            i0,i1, Clock : in bit; -- Declaramos 2 bits de entrada e o clock
+            q0, q1 : out bit -- Declaramos os 2 bits de saída
+        );
+    
+    end component Register_2Bit;
+
+   
+   begin 
+	
+    U1 : Register_2Bit port map(e0, e1, CLK, n0, n1);
+
+    t <= (not(n1) and not(n0)) or s;
+    p <= n1 and not(n0);
+    e0 <= (not(n1) and not(n0)) or (not(s) and not(z) and not(n1) and n0);
+    e1 <= not(s) and z and not(n1) and n0;
+
+end architecture;
+
+----------------------------------------------------------------------------------------------------------------------------
+
+Bloco de controle comportamental 
+
+-- Entidade
+entity BlockControlMC_C is
+
+    port(
+        s, z, CLK : in bit; -- Definimos as duas entradas do Bloco de controle + o Clk(Clock)
+        t, p : out bit -- Definimos a saÃ­da do bloco de controle
+    );
+
+end BlockControlMC_C;
+
+-- Arquitetura
+architecture behavioral of BlockControlMC_C is
+    
+    type statetype is -- definimos os 3 estados do block de controle
+        (RT, WAAIT, CONTRA);
+    
+    signal currentstate, nextstate : statetype; -- Definimos que os dois sinais ou "fios" podem assumir os 3 estados acima
+
+    begin 
+
+        register_2bit : process(CLK, s) -- Processo que representa o registrador de estado 
+
+        begin
+            if(s = '1') then
+                currentstate <= RT;
+            elsif(CLK'event and CLK = '1') then -- Na subida do clok ele guarda o prÃ³ximo estado
+                currentstate <= nextstate;
+            end if;
+
+        end process;
+
+        logiccircuit : process(currentstate, s, z)
+
+        begin
+
+            case currentstate is
+
+                when RT =>
+                    t <= '1'; -- Reseta o temporizador
+                    p <= '0'; -- Desabilita o impulso elÃ©trico para contraÃ§Ã£o
+                    nextstate <= WAAIT; -- PrÃ³ximo estado Ã© o de espera(WAAIT)
+                when WAAIT =>
+                    t <= '0';
+                    if (s = '0') and (z = '0') then 
+                        nextstate <= WAAIT; -- Se  o tempo nÃ£o tiver estourado e o coraÃ§Ã£o nÃ£o bateu continua em espera
+                    elsif (s = '0') and (z = '1') then
+                        nextstate <= CONTRA; -- Se o temporizador estorou entÃ£o vai pra o estado de contraÃ§Ã£o
+                    else
+                        nextstate <= RT; -- Se o coraÃ§Ã£o bateu entÃ£o vai pro estado de resetar o temporizador
+                    end if;
+                    
+                when CONTRA =>
+                    p <= '1'; -- No estado de contraÃ§Ã£o emiti o puslo e vai pro estado de Resetar temporizador
+                    t <= '0';
+                    nextstate <= RT;
+
+            end case;
+
+        end process;
+
+end architecture;
+
+----------------------------------------------------------------------------------------------------------------------------
+
+Marcapasso comportamental
+
+-- Entidade
+entity Marcapasso_C is
+
+    port(
+        S, Osc : in bit; -- Definimos as entradas S,Z e o Clock
+        P: out bit -- Definimos as Saídas T e P  
+    );
+
+end Marcapasso_C;
+
+-- Arquitetura
+architecture behavioral of Marcapasso_C is
+
+	 signal endtime, restart : bit;
+
+     component BlockControlMC_C is
+
+        port(
+            s, z, CLK : in bit; -- Definimos as duas entradas do Bloco de controle + o Clk(Clock)
+            t, p : out bit -- Definimos a saída do bloco de controle
+        );
+    
+    end component BlockControlMC_C;
+    
+    component ContadorMC is
+
+        port(
+            clk, reset : in bit; -- Definimos o clk e o reset do temporizador
+            tc : out bit -- Indicação que a contagem chegou ao fim
+        );
+    
+    end component ContadorMC;
+
+    begin
+
+        C1 : BlockControlMC_C port map(S, endtime, Osc, restart, P);
+        C2 : ContadorMC port map(Osc, restart, endtime);
+
+end architecture;
+
+----------------------------------------------------------------------------------------------------------------------------
+
+Marcapasso Portas lógicas
+
+-- Entidade
+entity Marcapasso_PL is
+
+    port(
+        S, Osc : in bit; -- Definimos as entradas S,Z e o Clock
+        P: out bit -- Definimos as Saídas T e P  
+    );
+
+end Marcapasso_PL;
+
+-- Arquitetura
+architecture behavioral of Marcapasso_PL is
+
+	 signal endtime, restart : bit;
+
+    component BlockControlMC_PL is
+
+        port(
+            s, z, CLK : in bit; -- Entradas e o Clok
+            t, p : out bit -- Saídas 
+        );
+    
+    end component BlockControlMC_PL;
+    
+    component ContadorMC is
+
+        port(
+            clk, reset : in bit; -- Definimos o clk e o reset do temporizador
+            tc : out bit -- Indicação que a contagem chegou ao fim
+        );
+    
+    end component ContadorMC;
+
+    begin
+
+        C1 : BlockControlMC_PL port map(S, endtime, Osc, restart, P);
+        C2 : ContadorMC port map(Osc, restart, endtime);
+
+end architecture;
+
+----------------------------------------------------------------------------------------------------------------------------
+
